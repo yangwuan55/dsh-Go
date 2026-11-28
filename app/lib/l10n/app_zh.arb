@@ -13284,7 +13284,7 @@
   "systemActionsCannotTitle": "做不到的",
   "systemActionsCannotScreen": "看屏幕、点按其他应用",
   "systemActionsCannotScreenHint": "系统不允许",
-  "systemActionsCannotOther": "读剪贴板、按名字找应用、短信",
+  "systemActionsCannotOther": "读剪贴板、按名字找应用、真正发出短信",
   "systemActionsCannotOtherHint": "没有可靠的公开接口，AI 会直接告诉你不支持",
   "systemActionsConfirmTitle": "确认方式",
   "systemActionsConfirmValue": "跟随权限",

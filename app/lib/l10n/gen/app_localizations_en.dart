@@ -23595,7 +23595,7 @@ class L10nEn extends L10n {
   String get systemActionsCannotScreenHint => 'The system doesn\'t allow it';
 
   @override
-  String get systemActionsCannotOther => 'Read the clipboard, find apps by name, SMS';
+  String get systemActionsCannotOther => 'Read the clipboard, find apps by name, actually send SMS';
 
   @override
   String get systemActionsCannotOtherHint => 'No reliable public API; the AI is told it\'s not supported';

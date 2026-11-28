@@ -41055,7 +41055,7 @@ abstract class L10n {
   /// No description provided for @systemActionsCannotOther.
   ///
   /// In zh, this message translates to:
-  /// **'读剪贴板、按名字找应用、短信'**
+  /// **'读剪贴板、按名字找应用、真正发出短信'**
   String get systemActionsCannotOther;
 
   /// No description provided for @systemActionsCannotOtherHint.

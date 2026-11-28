@@ -73,11 +73,23 @@ class _Reminders extends RuntimeBridge {
   Stream<RuntimeEvent> get events => const Stream.empty();
 }
 
+class _SelectableHost extends ActiveHostController {
+  final selected = <HostRef>[];
+
+  @override
+  HostRef build() => const HostRef.ssh('s');
+
+  @override
+  void select(HostRef host) => selected.add(host);
+}
+
 Future<_Actions> _pump(
   WidgetTester tester,
   Widget home, {
   SystemActionsState state = const SystemActionsState(loaded: true),
   HostRef host = HostRef.local,
+  ActiveHostController? hostController,
+  LocalRuntimeState? runtimeState,
   String? reminders,
 }) async {
   tester.view.devicePixelRatio = 2;
@@ -92,10 +104,12 @@ Future<_Actions> _pump(
         operatingSystemProvider.overrideWithValue('ohos'),
         if (reminders != null) runtimeBridgeProvider.overrideWithValue(_Reminders(reminders)),
         systemActionsProvider.overrideWith(() => actions),
-        activeHostProvider.overrideWith(() => FixedActiveHost(host)),
+        activeHostProvider.overrideWith(() => hostController ?? FixedActiveHost(host)),
         hostsProvider.overrideWith(FixedHosts.new),
         localRuntimeProvider.overrideWith(
-          () => FakeRuntime(const LocalRuntimeState(loaded: true, status: runningStatus)),
+          () => FakeRuntime(
+            runtimeState ?? const LocalRuntimeState(loaded: true, status: runningStatus),
+          ),
         ),
         settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true))),
       ],
@@ -173,7 +187,7 @@ void main() {
       expect(line, isNot(contains('短信')), reason: 'sms_draft says unsupported');
       expect(line, isNot(contains('闹钟')), reason: 'alarms have their own row, by what this build can do');
     }
-    expect(_zh.systemActionsCannotOther, allOf(contains('短信'), contains('读剪贴板')));
+    expect(_zh.systemActionsCannotOther, allOf(contains('发出短信'), contains('读剪贴板')));
     expect(_zh.systemActionsCannotOther, isNot(contains('闹钟')), reason: 'there is a public way now');
   });
 
@@ -226,9 +240,28 @@ void main() {
       });
     }
 
-    testWidgets('on a remote host it says those chats aren\'t covered', (tester) async {
-      await _pump(tester, const SystemActionsPage(), host: const HostRef.ssh('s'));
+    testWidgets('on a remote host it offers a way back to the phone engine', (tester) async {
+      final host = _SelectableHost();
+      await _pump(tester, const SystemActionsPage(), hostController: host);
       expect(find.text(_zh.systemActionsRemoteTitle), findsOneWidget);
+      final back = find.widgetWithText(TextButton, _zh.remoteSwitchToPhone);
+      expect(back, findsOneWidget);
+      await tester.tap(back);
+      expect(host.selected, [HostRef.local]);
+    });
+
+    testWidgets('without a local engine it gives no dead-end switch', (tester) async {
+      await _pump(
+        tester,
+        const SystemActionsPage(),
+        host: const HostRef.ssh('s'),
+        runtimeState: const LocalRuntimeState(
+          loaded: true,
+          status: RuntimeStatus(phase: RuntimePhase.notInstalled, bundledVersion: 'r1'),
+        ),
+      );
+      expect(find.text(_zh.systemActionsRemoteTitle), findsOneWidget);
+      expect(find.text(_zh.remoteSwitchToPhone), findsNothing);
     });
   });
 

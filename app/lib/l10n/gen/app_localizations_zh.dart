@@ -22317,7 +22317,7 @@ class L10nZh extends L10n {
   String get systemActionsCannotScreenHint => '系统不允许';
 
   @override
-  String get systemActionsCannotOther => '读剪贴板、按名字找应用、短信';
+  String get systemActionsCannotOther => '读剪贴板、按名字找应用、真正发出短信';
 
   @override
   String get systemActionsCannotOtherHint => '没有可靠的公开接口，AI 会直接告诉你不支持';

@@ -29,7 +29,7 @@
   "systemActionsCannotTitle": "What it can't do",
   "systemActionsCannotScreen": "See the screen or tap inside other apps",
   "systemActionsCannotScreenHint": "The system doesn't allow it",
-  "systemActionsCannotOther": "Read the clipboard, find apps by name, SMS",
+  "systemActionsCannotOther": "Read the clipboard, find apps by name, actually send SMS",
   "systemActionsCannotOtherHint": "No reliable public API; the AI is told it's not supported",
   "systemActionsConfirmTitle": "Confirmation",
   "systemActionsConfirmValue": "Follows permissions",

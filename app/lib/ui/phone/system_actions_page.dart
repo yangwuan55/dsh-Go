@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
+import '../../runtime/local_footprint.dart';
+import '../../runtime/runtime_state.dart';
 import '../../state/hosts_state.dart';
 import '../../state/sessions_state.dart';
 import '../../state/system_actions_state.dart';
@@ -69,6 +71,19 @@ class _SystemActionsPageState extends ConsumerState<SystemActionsPage> {
             icon: AppIcons.remoteHost,
             title: l10n.systemActionsRemoteTitle,
             text: l10n.systemActionsRemoteHint,
+            action: ref.watch(localRuntimeProvider.select((s) => !s.status.runtimeMissing))
+                ? TextButton.icon(
+                    style: TextButton.styleFrom(
+                      foregroundColor: DshColors.of(context).onInfoContainer,
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 0),
+                    ),
+                    iconAlignment: IconAlignment.end,
+                    icon: const Icon(AppIcons.forward, size: 16),
+                    onPressed: () => ref.read(activeHostProvider.notifier).select(HostRef.local),
+                    label: Text(l10n.remoteSwitchToPhone),
+                  )
+                : null,
           ),
           const SizedBox(height: 10),
         ],
