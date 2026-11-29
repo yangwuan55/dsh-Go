@@ -253,11 +253,17 @@ final hostLinkProvider = Provider.autoDispose.family<HostLink?, HostRef>((ref, h
 // application handshake closes it; native reconnects start a new episode.
 void _observeRemoteLink(Ref ref, HostLink link, HostKind kind) {
   var reachedReady = false;
+  // A terminal network failure gets two delayed restarts; auth and version
+  // failures stay for the person to fix.
+  var autoRevivals = 0;
+  Timer? revival;
   void Function(UsageOutcome, {UsageOperation? actual})? settle;
   final sub = link.statuses.listen((status) {
     switch (status.phase) {
       case HostLinkPhase.connecting:
       case HostLinkPhase.reconnecting:
+        // A kick or a manual retry already started the next attempt.
+        revival?.cancel();
         settle ??= ref.read(usageStatsProvider.notifier).beginOperation(switch ((kind, reachedReady)) {
           (HostKind.ssh, false) => UsageOperation.sshInitial,
           (HostKind.ssh, true) => UsageOperation.sshReconnect,
@@ -266,6 +272,8 @@ void _observeRemoteLink(Ref ref, HostLink link, HostKind kind) {
         });
       case HostLinkPhase.connected:
         reachedReady = true;
+        autoRevivals = 0;
+        revival?.cancel();
         settle?.call(UsageOutcome.ready);
         settle = null;
       case HostLinkPhase.failed:
@@ -273,12 +281,25 @@ void _observeRemoteLink(Ref ref, HostLink link, HostKind kind) {
           status.error?.kind == HostLinkErrorKind.hostKeyRejected ? UsageOutcome.cancelled : UsageOutcome.failed,
         );
         settle = null;
+        if (status.error?.retryable == true && autoRevivals < 2) {
+          revival?.cancel();
+          revival = Timer(Duration(seconds: 30 * ++autoRevivals), () {
+            if (link.status.phase == HostLinkPhase.failed) link.retry();
+          });
+        }
       case HostLinkPhase.idle:
         settle?.call(UsageOutcome.unknown);
         settle = null;
     }
   });
+  // A relay that dropped its tunnel sits idle; coming back should reopen it.
+  // Kicks are one-off events, so they don't spend the timed revival budget.
+  final kicks = ref.read(networkKicksProvider).listen((_) {
+    if (link.status.phase == HostLinkPhase.idle) link.retry();
+  });
   ref.onDispose(() {
+    revival?.cancel();
+    unawaited(kicks.cancel());
     settle?.call(UsageOutcome.cancelled);
     unawaited(sub.cancel());
   });
