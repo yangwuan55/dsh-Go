@@ -4,7 +4,8 @@ import 'dart:io';
 import 'dart:ui' show SemanticsAction;
 
 import 'package:dsh_app/l10n/l10n.dart';
-import 'package:dsh_app/remote/link_status.dart' show RelayPath;
+import 'package:dsh_app/remote/link_status.dart'
+    show HostLinkError, HostLinkErrorKind, HostLinkPhase, HostLinkStatus, RelayPath;
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/attachments.dart';
@@ -58,6 +59,47 @@ class _RemoteHost extends ActiveHostController {
 class _StartingRuntime extends LocalRuntimeController {
   @override
   LocalRuntimeState build() => const LocalRuntimeState(status: RuntimeStatus(phase: RuntimePhase.starting));
+}
+
+class _RetrySpy extends RemoteConnectionController {
+  _RetrySpy(this.retries) : super(_RemoteHost.host);
+
+  final List<HostRef> retries;
+
+  @override
+  Future<HostConnection?> build() async => null;
+
+  @override
+  void retry() => retries.add(host);
+}
+
+/// Pumps the chat page with a remote host in one link state and one connection
+/// state; the two are deliberately independent (a retrying link can still be
+/// holding the error from its last failed open).
+Future<void> pumpRemoteEmpty(
+  WidgetTester tester, {
+  required AsyncValue<HostConnection?> connection,
+  required HostLinkStatus status,
+  RemoteConnectionController Function()? retrySpy,
+}) async {
+  final host = _RemoteHost.host;
+  final harness = ChatHarness(
+    connected: false,
+    extra: [
+      activeHostProvider.overrideWith(_RemoteHost.new),
+      hostLinkStatusProvider(host).overrideWith((ref) => Stream.value(status)),
+      if (retrySpy != null) remoteConnectionProvider(host).overrideWith(retrySpy),
+    ],
+  );
+  usePhoneView(tester);
+  mockClipboard(tester);
+  await tester.pumpWidget(
+    testApp(
+      const ChatScreen(),
+      overrides: [activeConnectionProvider.overrideWithValue(connection), ...harness.overrides.skip(1)],
+    ),
+  );
+  await pumpFrames(tester);
 }
 
 class _InteractionChat extends FakeChatController {
@@ -256,6 +298,50 @@ void main() {
     expect(find.text('没能连上引擎'), findsOneWidget);
     expect(find.text('重新连接'), findsOneWidget);
     expect(tester.getCenter(find.text('重新连接')).dx, 195);
+  });
+
+  testWidgets('a reconnecting remote host says so on the main page', (tester) async {
+    await pumpRemoteEmpty(
+      tester,
+      connection: const AsyncLoading<HostConnection?>(),
+      status: const HostLinkStatus(HostLinkPhase.reconnecting),
+    );
+
+    final empty = find.byType(ChatEmptyState);
+    expect(find.descendant(of: empty, matching: find.text('重新连接中')), findsOneWidget);
+    expect(find.descendant(of: empty, matching: find.text('正在连接引擎…')), findsNothing);
+  });
+
+  testWidgets('a link that reconnects after an error stops showing the failure page', (tester) async {
+    await pumpRemoteEmpty(
+      tester,
+      connection: AsyncError<HostConnection?>(StateError('raw'), StackTrace.empty),
+      status: const HostLinkStatus(HostLinkPhase.reconnecting),
+    );
+
+    final empty = find.byType(ChatEmptyState);
+    expect(find.descendant(of: empty, matching: find.text('重新连接中')), findsOneWidget);
+    expect(find.descendant(of: empty, matching: find.text('没能连上引擎')), findsNothing);
+    expect(find.descendant(of: empty, matching: find.text('重新连接')), findsNothing);
+  });
+
+  testWidgets('a failed remote host retries from the main page', (tester) async {
+    final host = _RemoteHost.host;
+    final retries = <HostRef>[];
+    await pumpRemoteEmpty(
+      tester,
+      connection: AsyncError<HostConnection?>(StateError('raw'), StackTrace.empty),
+      status: const HostLinkStatus(
+        HostLinkPhase.failed,
+        error: HostLinkError(HostLinkErrorKind.other, '远程连接失败'),
+      ),
+      retrySpy: () => _RetrySpy(retries),
+    );
+
+    final empty = find.byType(ChatEmptyState);
+    expect(find.descendant(of: empty, matching: find.text('没能连上引擎')), findsOneWidget);
+    await tester.tap(find.descendant(of: empty, matching: find.text('重新连接')));
+    expect(retries, [host]);
   });
 
   testWidgets('reconnect and workspace chips use the same subtitle gap', (tester) async {

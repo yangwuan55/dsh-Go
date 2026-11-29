@@ -147,6 +147,7 @@ class ChatEmptyState extends StatelessWidget {
     required this.connected,
     required this.onSuggestion,
     this.connecting = false,
+    this.reconnecting = false,
     this.starting = false,
     this.tidying = false,
     this.onReconnect,
@@ -162,6 +163,9 @@ class ChatEmptyState extends StatelessWidget {
 
   final bool connected;
   final bool connecting;
+
+  /// The remote link is retrying: say so instead of the generic connecting copy.
+  final bool reconnecting;
 
   /// The on-device engine is booting.
   final bool starting;
@@ -251,6 +255,8 @@ class ChatEmptyState extends StatelessWidget {
         ? l10n.commonEngineUnreachable
         : idle != null
         ? idle.message
+        : reconnecting
+        ? l10n.remoteReconnecting
         : starting
         ? (tidying ? l10n.phoneEngineTidyingFilesEllipsis : l10n.viewEmptyStarting)
         : connecting

@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
 import '../../notify/chat_alerts.dart' show approvalText, questionText;
+import '../../remote/link_status.dart' show HostLinkPhase;
 import '../../runtime/local_footprint.dart' show RuntimeMissing;
 import '../../runtime/runtime_bridge.dart' show RuntimePhase;
 import '../../runtime/runtime_state.dart' show localRuntimeProvider;
@@ -1634,6 +1635,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
     final connected = conn != null;
     final host = ref.watch(activeHostProvider);
     final local = host.isLocal;
+    final linkPhase = local ? null : ref.watch(hostLinkStatusProvider(host).select((s) => s.value?.phase));
+    final reconnecting = linkPhase == HostLinkPhase.reconnecting;
     final starting = local && ref.watch(localRuntimeProvider.select((s) => s.status.phase == RuntimePhase.starting));
     final tidying = starting && ref.watch(localRuntimeProvider.select((s) => s.status.tidyingFiles));
     // The engine stopped on its own: the failure card above the empty state
@@ -1915,10 +1918,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                                           ? defaultSuggestions
                                           : const [],
                                       connecting: connAsync.isLoading,
+                                      reconnecting: reconnecting,
                                       starting: starting,
                                       tidying: tidying,
                                       idle: idle,
-                                      onReconnect: connAsync.hasError && !connAsync.isLoading && !failureCard
+                                      // A link that kicked off another attempt still holds the
+                                      // last error until it connects; that is not a failure page.
+                                      onReconnect: connAsync.hasError &&
+                                          !connAsync.isLoading &&
+                                          !failureCard &&
+                                          !reconnecting
                                           ? _reconnect
                                           : null,
                                       onSuggestion: _onSuggestion,
