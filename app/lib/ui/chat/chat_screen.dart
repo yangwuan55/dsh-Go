@@ -2015,6 +2015,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with WidgetsBindingObse
                         scrolledUnder: sessionId == null ? null : _scrolledUnder,
                         title: title,
                         status: status,
+                        onStatusRetry: !local && remoteStatus?.tone == StatusTone.error ? _reconnect : null,
                         sessionStatus: local ? null : sessionStatus,
                         detail: headerDetails.isEmpty ? null : headerDetails.join(' · '),
                         onOpenDrawer: widget.onOpenDrawer,

@@ -60,6 +60,7 @@ class ChatHeader extends ConsumerStatefulWidget {
     this.onTitleTap,
     this.onNewChat,
     this.onCall,
+    this.onStatusRetry,
     this.scrolledUnder,
   });
 
@@ -82,6 +83,9 @@ class ChatHeader extends ConsumerStatefulWidget {
 
   /// 「语音通话」 with this conversation; the key sits before 新对话's.
   final VoidCallback? onCall;
+
+  /// A failed link's manual way back, shown beside the status text.
+  final VoidCallback? onStatusRetry;
 
   /// Whether content has scrolled under the bar, 0..1. Drives the top fade:
   /// at rest the page is one clean surface, the fade only appears once there is
@@ -245,6 +249,11 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
                                                     : dsh.textTertiary,
                                               ),
                                             ),
+                                          ),
+                                        if (widget.onStatusRetry != null)
+                                          _StatusRetry(
+                                            onTap: widget.onStatusRetry!,
+                                            style: statusStyle,
                                           ),
                                         ],
                                       ),
@@ -730,6 +739,35 @@ class _RenderStatusLine extends RenderBox
   @override
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
       defaultHitTestChildren(result, position: position);
+}
+
+class _StatusRetry extends StatelessWidget {
+  const _StatusRetry({required this.onTap, required this.style});
+
+  final VoidCallback onTap;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: context.l10n.commonRetry,
+    onTap: onTap,
+    excludeSemantics: true,
+    child: Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        key: const ValueKey('chat-status-retry'),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Text(
+            context.l10n.commonRetry,
+            style: style?.copyWith(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _StatusLabel extends StatelessWidget {
